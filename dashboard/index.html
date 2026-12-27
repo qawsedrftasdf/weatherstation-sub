@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>수원 기상관측소</title>
+    <meta name="description" content="ESP32 개인 기상관측소 대시보드">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='9' fill='%23257de0'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="uv.css">
+  </head>
+  <body>
+    <main class="viz-root" id="app">
+      <header class="top">
+        <div class="title">
+          <h1><span data-icon="station"></span>수원 기상관측소</h1>
+          <p id="place-note" class="meta" hidden></p>
+        </div>
+        <div class="top-right">
+          <p class="status" id="status" role="status" aria-live="polite"></p>
+          <button type="button" class="refresh" id="refresh" aria-label="지금 새로고침">
+            <span class="refresh-icon" data-icon="refresh" aria-hidden="true"></span><span class="refresh-text">새로고침</span>
+          </button>
+        </div>
+      </header>
+      <p class="banner" id="banner" role="alert" hidden></p>
+
+      <div class="nav-row">
+        <div class="tabs" role="tablist" aria-label="관측소 화면">
+          <button id="weather-tab" role="tab" aria-controls="weather-panel" aria-selected="true">
+            <span data-icon="weather"></span>날씨
+          </button>
+          <button id="measurements-tab" role="tab" aria-controls="measurements-panel" aria-selected="false" tabindex="-1">
+            <span data-icon="activity"></span>측정 기록
+          </button>
+        </div>
+        <span id="wx-today"></span>
+      </div>
+
+      <div id="weather-panel" role="tabpanel" aria-labelledby="weather-tab">
+        <section class="conditions" aria-label="현재 날씨">
+          <div class="conditions-main">
+            <div id="wx-now-icon" aria-hidden="true"></div>
+            <div>
+              <div class="conditions-temp"><strong id="wx-current">—</strong><span>°C</span></div>
+              <p id="wx-current-source">현재 날씨를 불러오고 있어요.</p>
+            </div>
+          </div>
+          <dl class="conditions-metrics">
+            <div><dt><span data-icon="drop"></span>습도</dt><dd id="wx-humidity">—</dd></div>
+            <div><dt><span data-icon="wind"></span><span id="wx-wind-label">바람</span></dt><dd id="wx-wind">—</dd></div>
+            <div><dt><span id="wx-third-icon" data-icon="rainfall"></span><span id="wx-third-label">1시간 강수량</span></dt><dd id="wx-third">—</dd></div>
+          </dl>
+        </section>
+        <a class="uv-now" id="wx-uv" href="?tab=measurements#uv-compare" aria-describedby="wx-uv-source">
+          <span data-icon="sun"></span><span class="uv-now-label">자외선</span>
+          <b id="wx-uv-grade">—</b>
+          <small id="wx-uv-source">기상청 자외선 자료를 불러오고 있어요.</small>
+          <span class="uv-now-more" aria-hidden="true">›</span>
+        </a>
+        <p class="heat-note" id="wx-heat-note" hidden>강한 햇빛에 센서가 달아올랐을 수 있어요. 현재 날씨와 예보에는 관측소 온습도를 쓰지 않아요.</p>
+
+        <section class="wx-ai" aria-label="AI 기상 분석">
+          <div class="wx-ai-head">
+            <h2><span data-icon="sparkles"></span>AI 기상 브리핑</h2>
+            <a id="wx-alert" href="https://www.weather.go.kr/w/special-report/overall.do" target="_blank" rel="noopener" hidden>
+              <span data-icon="alert"></span><span id="wx-alert-text"></span><span data-icon="external"></span>
+            </a>
+            <small id="wx-stamp">10분마다 자동 분석</small>
+          </div>
+          <p id="wx-response" aria-live="polite">브리핑을 불러오고 있어요.</p>
+        </section>
+
+        <section class="outside hourly" aria-labelledby="hours-title">
+          <div class="wx-head">
+            <h2 id="hours-title"><span data-icon="clock"></span>시간별 날씨</h2>
+            <small>앞으로 12시간</small>
+            <div class="hour-nav" id="wx-hour-nav" hidden>
+              <button id="wx-prev" type="button" aria-label="이전 시간" aria-controls="wx-hours"><span data-icon="left"></span></button>
+              <button id="wx-next" type="button" aria-label="다음 시간" aria-controls="wx-hours"><span data-icon="right"></span></button>
+            </div>
+          </div>
+          <div class="hour-scroll" id="wx-hour-scroll">
+            <div class="hour-line" id="wx-hours" role="group" aria-label="시간별 기온과 강수확률"></div>
+          </div>
+          <p class="hour-focus" id="wx-focus" aria-live="polite">시간별 예보를 불러오고 있어요.</p>
+          <div class="hour-note">
+            <small id="wx-hourly-info"></small>
+            <button id="wx-table-toggle" type="button" aria-expanded="false" aria-controls="wx-numbers">수치와 계산 방법<span data-icon="down"></span></button>
+          </div>
+          <div id="wx-numbers" hidden>
+            <div class="table-wrap">
+              <table aria-label="앞으로 12시간 예상 날씨">
+                <thead><tr><th>시각</th><th>센서 기준</th><th>기관 중간값</th><th>비·눈 예보</th><th>기온 범위</th><th>습도</th><th>바람</th><th>기상청 비·눈 확률</th></tr></thead>
+                <tbody id="wx-hourly"></tbody>
+              </table>
+            </div>
+            <h3>기관별 기온</h3>
+            <p>센서 기준 기온은 지금 잰 실외 기온에 각 기관이 예상한 기온 변화의 중간값을 더한 거예요. 같은 시각끼리 비교할 수 있는 기관이 두 곳 이상일 때만 계산해요. 설치 장소에 따라 차이가 날 수 있어요.</p>
+            <p>기온 범위는 기관별 최저~최고 예상값이에요. 습도와 바람도 중간값을 써요. 비·눈 예보는 해당 시각까지 한 시간 동안 비나 눈을 예상한 기관 수예요. 확률은 기상청이 제공한 값만 표시해요.</p>
+            <div class="table-wrap"><table aria-label="기관별 시간대별 기온">
+                <thead><tr><th>시각</th><th>기상청</th><th>유럽 IFS</th><th>미국 GFS</th><th>독일 ICON</th><th>노르웨이 Yr</th></tr></thead>
+                <tbody id="wx-by-source"></tbody>
+              </table></div>
+          </div>
+        </section>
+
+        <section class="outside comparison" aria-label="기관별 날씨와 출처">
+          <div class="wx-forecast-block">
+            <div class="wx-head">
+              <h2><span data-icon="layers"></span>기관별 날씨 비교</h2>
+              <small id="wx-time">예보 및 기상청 실황 조회 중…</small>
+            </div>
+            <div class="wx-bars" id="wx-bars" role="list" aria-label="측정기관별 기상 비교"></div>
+            <p id="wx-diff"></p>
+            <small class="wx-source-note">기상청은 지난 1시간 동안 내린 비·눈의 양을, 다른 기관은 앞으로 6시간 동안의 예상량을 표시해요.</small>
+          </div>
+          <div class="wx-sources">
+            <details id="wind-map">
+              <summary>Windy.com · 수원 주변 바람 지도</summary>
+              <div id="wind-frame"></div>
+            </details>
+            <nav aria-label="외부 예보 사이트">외부 예보 보기
+              <a href="https://www.weather.go.kr/w/index.do" target="_blank" rel="noopener">날씨누리 ↗</a>
+              <a href="https://weather.com/ko-KR/kr/gyeonggi-do/city/suwon/tenday" target="_blank" rel="noopener">웨더채널 수원 ↗</a>
+              <a href="https://weathernews.jp/onebox/tenki/world/1/korea/" target="_blank" rel="noopener">웨더뉴스 한국 ↗</a>
+              <a href="https://www.windy.com/?37.26,127.03,9" target="_blank" rel="noopener">Windy 지도 ↗</a>
+            </nav>
+          </div>
+          <small>자료 제공 · 기상청 · <a href="https://api.met.no/weatherapi/locationforecast/2.0/">MET Norway</a> · <a href="https://open-meteo.com/">Open-Meteo</a> (ECMWF, NOAA, DWD, Copernicus ERA5) · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></small>
+        </section>
+      </div>
+
+      <div id="measurements-panel" role="tabpanel" aria-labelledby="measurements-tab" hidden>
+        <div class="measure-head">
+          <h2><span data-icon="radio"></span>최근 측정값 <small id="device-name">demo-01</small></h2>
+          <p class="meta" id="device-meta">불러오는 중…</p>
+          <p class="wifi-pill" id="wifi-pill" aria-label="Wi-Fi 신호">Wi-Fi –</p>
+        </div>
+        <p id="sky-note" hidden></p>
+        <p class="heat-note" id="wx-heat-record" hidden>햇빛 가열 의심 · 아래 온습도는 기기가 잰 그대로예요. 예보와 AI 분석에서는 제외했어요.</p>
+        <section class="now" aria-label="최근 측정값">
+          <div class="hero">
+            <p class="hero-label">온도</p>
+            <p class="hero-value"><span id="hero-temp">–</span><span class="unit">°C</span></p>
+            <p class="hero-sub" id="hero-sub"></p>
+          </div>
+          <dl class="tiles" id="tiles"></dl>
+        </section>
+
+        <section class="uv-check" aria-labelledby="uv-title">
+          <div class="uv-head">
+            <h2 id="uv-title"><span data-icon="sun"></span>수원 자외선지수</h2>
+            <small id="uv-hour"></small>
+          </div>
+          <dl>
+            <div><dt id="uv-kma-label">기상청</dt><dd><span id="uv-kma">—</span><small id="uv-kma-grade"></small></dd></div>
+            <div><dt id="uv-model-label">Open-Meteo 예보</dt><dd id="uv-model">—</dd></div>
+          </dl>
+          <div class="uv-compare" id="uv-compare" tabindex="-1">
+            <h3>기상청과 관측소 비교</h3>
+            <p id="uv-gate">비교 기록을 불러오고 있어요.</p>
+            <div class="table-wrap"><table aria-label="기상청 자외선지수와 관측소 자외선 센서 비교">
+              <thead><tr><th>시각</th><th>기상청 지수</th><th>관측소 원시값</th><th>관측소 전압</th><th>비교에 쓰나요?</th></tr></thead>
+              <tbody id="uv-compare-rows"></tbody>
+            </table></div>
+            <small id="uv-compare-note">기상청이 그 시각에 위성으로 분석한 값만 비교해요. 관측소 값은 정각 앞뒤 5분 동안 받은 기록의 가운데 값이에요. 3시간 최고 예보는 비교에 쓰지 않아요.</small>
+          </div>
+          <details class="plate-info">
+            <summary>UV 원시값이 0이어도 자외선이 있나요?</summary>
+            <p>있을 수 있어요. 이 기기는 약한 신호를 구별하기 어려워서 0V를 연결했을 때도 142mV가 표시됐어요. 원시값과 표시 전압은 기기가 보낸 그대로예요.</p>
+            <p>여기 있는 두 지수는 수원 지역 자료예요. 관측소의 전압을 자외선지수로 바꾸지 않아요. 앞선 날짜들로 기준을 잡고, 그 뒤 날짜에서 등급마다 80% 넘게 맞고 '높음' 이상을 한 번도 낮게 보지 않았을 때만 관측소 추정 등급을 보여 줘요.</p>
+            <p>등급은 기상청 기준이에요. 3부터 보통, 6부터 높음, 8부터 매우높음, 11부터 위험이에요. 2.65처럼 3보다 작으면 반올림하지 않고 낮음이에요.</p>
+            <p><a href="https://www.weather.go.kr/w/forecast/life/life-weather-index.do" target="_blank" rel="noopener">기상청</a>은 현재 시각의 위성 분석값이 없으면 해당 3시간의 최고 예보를 표시해요. <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Open-Meteo</a>는 시간별 예보예요.</p>
+          </details>
+        </section>
+        <details class="plate-info">
+          <summary>빗물 감지판의 상태는 어떻게 정하나요?</summary>
+          <p>2026년 12월 26일 실내에서 물방울을 떨어뜨린 실험을 기준으로 감지판 표면의 상태를 추정해요. 이 값만으로 비가 오는지, 얼마나 내렸는지는 알 수 없어요.</p>
+          <ul>
+            <li><b>건조</b> · 물기를 닦은 뒤 반복해서 나온 4,095</li>
+            <li><b>젖음 추정</b> · 물방울을 올리거나 물을 넓게 펴 발랐을 때 관측한 1,758~2,894</li>
+            <li><b>판정 보류</b> · 실험에서 확인한 범위를 벗어난 값</li>
+            <li><b>연결 확인</b> · 신호선을 뺐을 때도 나온 0</li>
+          </ul>
+          <p>위 카드에는 최근 측정값을, 그래프와 표에는 각 구간의 최솟값을 사용해요. 3분 넘게 새 값이 없거나 갱신에 실패하면 이전 결과는 마지막 기록으로만 표시해요.</p>
+        </details>
+
+        <div class="measure-head trend-heading">
+          <h2><span data-icon="activity"></span>실외 측정 추이</h2>
+          <div class="filters">
+            <span class="filters-label" id="range-label">기간</span>
+            <div class="seg" role="radiogroup" aria-labelledby="range-label">
+              <button type="button" role="radio" data-hours="6">6시간</button>
+              <button type="button" role="radio" data-hours="24">24시간</button>
+              <button type="button" role="radio" data-hours="168">7일</button>
+            </div>
+          </div>
+
+        </div>
+        <section class="charts" id="charts" aria-label="기간별 추이"></section>
+
+        <details class="table-view" id="table-view">
+          <summary>표로 보기</summary>
+          <p class="table-note" id="table-note"></p>
+          <div class="table-wrap"><table id="table"></table></div>
+        </details>
+
+        <section class="outside archive" aria-label="지난 통계와 브리핑">
+          <div class="wx-grid">
+            <div><h2 id="wx-month">같은 달의 과거 날씨</h2><small>예전 수원 근처 날씨를 계산으로 되짚은 값</small>
+              <div class="table-wrap"><table><thead><tr><th>몇 년치</th><th>보통 새벽 기온</th><th>보통 낮 기온</th><th>비·눈 온 날</th></tr></thead><tbody id="wx-history"></tbody></table></div>
+              <p id="wx-note">계산 중…</p>
+            </div>
+          </div>
+          <details id="wx-past"><summary>지난 브리핑 보기 (최근 48개)</summary><div id="wx-past-list"></div></details>
+          <small>과거 날씨 자료 · Open-Meteo, Copernicus ERA5</small>
+        </section>
+        <footer class="foot">
+          <p>측정 시각은 서버가 받은 시각이에요. 그래프와 측정 기록 표에는 실외로 옮긴 뒤 20분이 지난 값만 담아요. 실내에 있거나 측정값을 못 받은 구간은 비워 둬요. 1분마다 새로고침해요.</p>
+          <p>빗물 감지판은 표면의 물기를 감지하며 비가 온 양은 알 수 없어요.</p>
+        </footer>
+      </div>
+    </main>
+    <script src="climate.js"></script>
+    <script src="uv.js"></script>
+    <script src="icons.js"></script>
+    <script src="config.js"></script>
+    <script src="forecast-view.js"></script>
+    <script src="weather.js"></script>
+    <script src="app.js"></script>
+    <script src="uv-view.js"></script>
+  </body>
+</html>

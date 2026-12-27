@@ -1,0 +1,6 @@
+{
+  "name": "weatherstation-tests",
+  "private": true,
+  "scripts": { "test": "node --test --test-isolation=none *.test.*js" },
+  "devDependencies": { "@electric-sql/pglite": "0.6.4" }
+}

@@ -1,0 +1,18 @@
+# Local IDE/editor files
+.vscode/
+.idea/
+*.tmp
+*.log
+
+# Never commit credentials
+.env
+.env.*
+secrets.h
+credentials.h
+
+# Generated tools and local observations
+supabase/.temp/
+__pycache__/
+*.pyc
+python_mvp/data/
+tests/node_modules/

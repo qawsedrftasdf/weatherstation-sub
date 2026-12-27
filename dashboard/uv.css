@@ -1,0 +1,21 @@
+/* Weather tab: KMA UV grade. Tapping it opens the comparison on the measurements tab. */
+.uv-now {
+  display: flex; align-items: center; gap: 6px 9px; flex-wrap: wrap; margin-top: 10px;
+  padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface-1); color: var(--text-primary); text-decoration: none;
+}
+.uv-now:hover, .uv-now:focus-visible { border-color: var(--accent); }
+.uv-now .ui-icon { color: #da9525; }
+.uv-now-label { font-size: 14px; color: var(--text-secondary); }
+.uv-now b { font-size: 18px; font-weight: 650; }
+.uv-now[data-level="높음"] b, .uv-now[data-level="매우높음"] b, .uv-now[data-level="위험"] b { color: var(--warning-ink); }
+.uv-now small { font-size: 13px; color: var(--text-secondary); }
+.uv-now-more { margin-left: auto; font-size: 20px; line-height: 1; color: var(--text-secondary); }
+.uv-compare { border-top: 1px solid var(--grid); margin-top: 12px; padding-top: 10px; scroll-margin-top: 12px; }
+.uv-compare:focus { outline: none; }
+.uv-compare h3 { margin: 0 0 4px; font-size: 15px; }
+.uv-compare p { margin: 0 0 8px; font-size: 14px; }
+.uv-compare small { color: var(--text-secondary); font-size: 12px; }
+.uv-compare td small { font-size: 11px; }
+.uv-compare tr[data-status]:not([data-status="ok"]) td:not(:first-child) { color: var(--text-secondary); }
+.uv-check dd small { margin-left: 6px; font-size: 14px; font-weight: 600; color: var(--text-secondary); }
